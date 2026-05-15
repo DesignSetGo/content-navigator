@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Content Navigator</title>
+  <style>
+    :root {
+      --bg: #fbf9f4;
+      --surface: #ffffff;
+      --ink: #171615;
+      --soft: #4a4744;
+      --muted: #8a8580;
+      --rule: #e8e3da;
+      --rule-soft: #f1ede4;
+      --accent: #1f5b4a;
+      --accent-2: #d76b3a;
+      --display: "Iowan Old Style", "Source Serif Pro", "Apple Garamond", Baskerville, Georgia, serif;
+      --body: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--ink);
+      font: 16px/1.5 var(--body);
+    }
+    main {
+      display: grid;
+      gap: 16px;
+      margin: 0 auto;
+      max-width: 1080px;
+      padding: 24px;
+    }
+    .desk {
+      background: var(--ink);
+      border-radius: 14px;
+      color: #f5efe3;
+      display: grid;
+      gap: 24px;
+      grid-template-columns: .8fr 1.2fr;
+      overflow: hidden;
+      padding: 26px;
+    }
+    .eyebrow {
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: .18em;
+      margin: 0 0 8px;
+      text-transform: uppercase;
+    }
+    .desk .eyebrow { color: #cfc4b4; }
+    h1 {
+      font-family: var(--display);
+      font-size: clamp(40px, 8vw, 76px);
+      font-weight: 400;
+      letter-spacing: -0.02em;
+      line-height: .94;
+      margin: 0 0 14px;
+    }
+    h1 em { color: #c8a26d; font-style: italic; }
+    p { color: var(--soft); margin: 0; }
+    .desk p { color: #d8cebf; }
+    .search {
+      align-self: end;
+      display: grid;
+      gap: 10px;
+    }
+    label {
+      color: #cfc4b4;
+      display: grid;
+      font-family: var(--mono);
+      font-size: 11px;
+      gap: 8px;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    input {
+      background: #fffdf8;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      color: var(--ink);
+      font: 18px/1.4 var(--body);
+      padding: 14px;
+      width: 100%;
+    }
+    input:focus { outline: 3px solid rgba(200, 162, 109, .35); }
+    .toolbar {
+      align-items: center;
+      background: var(--surface);
+      border: 1px solid var(--rule);
+      border-radius: 14px;
+      display: flex;
+      gap: 12px;
+      justify-content: space-between;
+      padding: 16px 18px;
+    }
+    .bookmark {
+      color: var(--muted);
+      font-size: 14px;
+    }
+    button {
+      appearance: none;
+      background: var(--accent);
+      border: 1px solid var(--accent);
+      border-radius: 999px;
+      color: #fff;
+      cursor: pointer;
+      font: inherit;
+      padding: 11px 16px;
+      white-space: nowrap;
+    }
+    .results {
+      display: grid;
+      gap: 12px;
+    }
+    article {
+      background: var(--surface);
+      border: 1px solid var(--rule);
+      border-radius: 14px;
+      display: grid;
+      gap: 8px;
+      padding: 18px;
+      position: relative;
+    }
+    article::before {
+      background: var(--accent);
+      border-radius: 999px;
+      content: "";
+      height: 8px;
+      position: absolute;
+      right: 18px;
+      top: 21px;
+      width: 8px;
+    }
+    h2 {
+      font-family: var(--display);
+      font-size: 24px;
+      font-weight: 400;
+      line-height: 1.1;
+      margin: 0;
+      padding-right: 24px;
+    }
+    .meta {
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    @media (max-width: 760px) {
+      main { padding: 16px; }
+      .desk { grid-template-columns: 1fr; }
+      .toolbar { align-items: flex-start; flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <section class="desk">
+      <div>
+        <p class="eyebrow">Reading desk</p>
+        <h1>Find the post that <em>matters</em> now.</h1>
+        <p data-testid="navigator-status">Loading WordPress posts...</p>
+      </div>
+      <div class="search">
+        <label>Filter posts <input aria-label="Filter posts" id="filter" type="search" placeholder="Search titles and excerpts"></label>
+      </div>
+    </section>
+
+    <section class="toolbar">
+      <p class="bookmark" data-testid="navigator-bookmark">No bookmark yet.</p>
+      <button type="button">Bookmark first result</button>
+    </section>
+
+    <section class="results" data-testid="navigator-results" aria-live="polite"></section>
+  </main>
+
+  <script>
+    (function () {
+      var posts = [];
+      var visible = [];
+      var filter = document.getElementById('filter');
+      var results = document.querySelector('[data-testid="navigator-results"]');
+      var status = document.querySelector('[data-testid="navigator-status"]');
+      var bookmark = document.querySelector('[data-testid="navigator-bookmark"]');
+
+      function escapeHtml(value) {
+        return String(value).replace(/[&<>"']/g, function (char) {
+          return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[char];
+        });
+      }
+
+      function render() {
+        var q = filter.value.trim().toLowerCase();
+        visible = posts.filter(function (post) {
+          return !q || post.title.toLowerCase().indexOf(q) !== -1 || post.excerpt.toLowerCase().indexOf(q) !== -1;
+        });
+        results.innerHTML = visible.slice(0, 5).map(function (post) {
+          return '<article><p class="meta">' + escapeHtml(post.date ? post.date.slice(0, 10) : 'Recent') + '</p><h2>' + escapeHtml(post.title) + '</h2><p>' + escapeHtml(post.excerpt || 'No excerpt yet.') + '</p></article>';
+        }).join('') || '<article><h2>No posts match that filter.</h2><p>Try a broader search term.</p></article>';
+      }
+
+      filter.addEventListener('input', render);
+      document.querySelector('button').addEventListener('click', async function () {
+        if (!visible.length) return;
+        bookmark.textContent = 'Bookmarked: ' + visible[0].title;
+        try { await window.dsgo.storage.user.set('bookmark', visible[0].id); } catch (err) {}
+      });
+
+      (async function load() {
+        while (!window.dsgo) await new Promise(function (resolve) { setTimeout(resolve, 20); });
+        try {
+          var site = await window.dsgo.site.info();
+          var response = await window.dsgo.posts.list({ per_page: 12, orderby: 'date', order: 'desc' });
+          posts = response.items || [];
+          status.textContent = 'Loaded ' + posts.length + ' posts from ' + site.title + '.';
+          render();
+        } catch (err) {
+          status.textContent = 'Could not load posts.';
+          results.innerHTML = '<article><h2>Post access is unavailable.</h2><p>Check the app permissions and try again.</p></article>';
+        }
+      })();
+    })();
+  </script>
+</body>
+</html>
